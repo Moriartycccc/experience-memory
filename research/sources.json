@@ -1,0 +1,72 @@
+{
+  "ace": {
+    "commit": "82709de050e1db6e6ef2f07bcb0393560b94992a",
+    "committed_at_utc": "2026-08-24T18:49:59Z",
+    "files": {
+      "ace/ace.py": "2d662adc8d2d01279f5969675a32af084d19943d",
+      "ace/core/bulletpoint_analyzer.py": "1cd88b4b4647c85c5edfad16edef464421328426",
+      "ace/core/curator.py": "fcadcfbce1c9190bda7caa24d8250baa93902320",
+      "playbook_utils.py": "a457ba967c02986a741a5fb7fc4910b1b472a42c"
+    },
+    "repo": "ace-agent/ace"
+  },
+  "hindsight": {
+    "commit": "605f5a9b51ca84a01efe8785b1323ee8170b7ba4",
+    "committed_at_utc": "2026-12-22T22:18:57Z",
+    "files": {
+      "hindsight-api-slim/hindsight_api/engine/consolidation/consolidator.py": "b36002100ba260cd8b5bcb8efbba7bb4f1d8a03c",
+      "hindsight-api-slim/hindsight_api/engine/reflect/retractions.py": "e1f64a405a6cc5aecb8178d9c3bf3b4d58d12403",
+      "hindsight-api-slim/hindsight_api/engine/search/fusion.py": "92db4d3754bb9d4fd68e788c7eae1a8bb9a57993",
+      "hindsight-api-slim/hindsight_api/engine/search/reranking.py": "b395c73e7c4a4510478660bfaf3f10c4255263f8",
+      "hindsight-api-slim/hindsight_api/engine/search/retrieval.py": "d4bf2908eaea02208c99180d4609a4211b9e4fd3",
+      "hindsight-api-slim/tests/test_mental_model_retractions.py": "3e0327d2289519636ef9a4c47d73461df7d83c00"
+    },
+    "repo": "hindsightai/hindsight"
+  },
+  "honcho": {
+    "commit": "d9f13c6ee0930c86839d92b707393633baffd86b",
+    "committed_at_utc": "2026-12-22T20:12:00Z",
+    "files": {
+      "src/deriver/deriver.py": "a79bc901fbf7555e49caedbe2ecb9081ef8e69fe",
+      "src/deriver/prompts.py": "5a95e4d989d62e6859ec0efa8c9c8e32b97d1097",
+      "src/dreamer/orchestrator.py": "245965d796897e6a1be2cd1095df7de5d2cf7fc7",
+      "src/dreamer/specialists.py": "a615bf7ac2801d204ccc5944b551de839e3c9daa",
+      "src/utils/representation.py": "ba0d80f0ac4af57955d6f14617a5018f53d04313",
+      "tests/crud/test_conclusion_source_messages.py": "0b8d0bacd2eecbdfa7dfc6fefa79605a502c5b0b",
+      "tests/dreamer/test_card_refresh.py": "a32787073183edac5643bd45620fcc29ce039539"
+    },
+    "repo": "plastic-labs/honcho"
+  },
+  "letta": {
+    "commit": "8816d3a8516893bfdc0fa14bfb1235226012e295",
+    "committed_at_utc": "2026-10-18T22:28:01Z",
+    "files": {
+      "README.md": "9a23cb4226d462b555ae75052e32370a7d82adee"
+    },
+    "repo": "letta-ai/letta"
+  },
+  "letta-code": {
+    "commit": "c789bae2ede2902d081e9837fced056eb1c83c4c",
+    "committed_at_utc": "2026-12-23T03:06:34Z",
+    "files": {
+      "src/agent/memory-format.ts": "62e53080848e1a98ba3722d852d7a21fde1e8594",
+      "src/agent/memory-post-turn-sync.ts": "655c60560b8bbdfa6b710d15ef7ac734cadd1a9f",
+      "src/agent/memory-worktree.ts": "35888a61efa98cb80247375fbf16ddb38deb58d0",
+      "src/cli/helpers/reflection-memory-v2.ts": "25a7e0b41bc06b905022068dfed81c900d6570e0"
+    },
+    "repo": "letta-ai/letta-code"
+  },
+  "mastra": {
+    "commit": "35d8f6167f7b6477ac176fe7c06c2d1a2cfb57ee",
+    "committed_at_utc": "2026-12-23T03:06:05Z",
+    "files": {
+      "packages/memory/package.json": "5f15ab26385889531328d036bd0021f18fad10f1",
+      "packages/memory/src/processors/observational-memory/__tests__/lineage-reset.test.ts": "0fe0d33e28d1eb1403f2b82807ca7cc0de77f5e4",
+      "packages/memory/src/processors/observational-memory/observation-strategies/async-buffer.ts": "a9f61f4be7bf4a235914c6bc76699545e097bdcb",
+      "packages/memory/src/processors/observational-memory/observational-memory.ts": "a734fb419c66bc0b136bbd3a218f3a9449063e98",
+      "packages/memory/src/processors/observational-memory/record-lineage.ts": "7958c3af00a9801c4890a0bf67454f7b8ae020b7",
+      "packages/memory/src/processors/observational-memory/reflector-agent.ts": "32c104dfb073b7cd50b601fcf00edc084cf76589"
+    },
+    "repo": "mastra-ai/mastra"
+  }
+}

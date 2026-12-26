@@ -1,0 +1,4 @@
+interface:
+  display_name: "经验记忆"
+  short_description: "在本项目中按任务取回已确认的要求和通过独立检查的工作经验"
+  default_prompt: "用 $experience-memory 查找这次任务能用的持久经验。"

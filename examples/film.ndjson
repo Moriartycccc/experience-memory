@@ -1,0 +1,4 @@
+{"id": "film-0", "role": "user", "text": "剪这个小片时我把最后那段台词拿掉了。", "at": 100, "episode": "film"}
+{"id": "film-1", "role": "assistant", "text": "你是不是更喜欢节奏紧凑，想把片子剪短？", "at": 101, "episode": "film"}
+{"id": "film-2", "role": "user", "text": "反而多留了十秒。让观众自己从桌上两副碗筷看出来，比较有意思。", "at": 102, "episode": "film"}
+{"id": "film-3", "role": "user", "text": "昨天改另一个结尾也是，旁白一解释我就觉得可惜。", "at": 103, "episode": "film"}
