@@ -34,7 +34,7 @@ def git(*args, root=ROOT, data=None):
 
 def allowed(name):
     parts = name.split("/")
-    return (name in {".gitignore","LICENSE","README.md","requirements-semantic.txt","em.py",
+    return (name in {".gitignore","LICENSE","README.md","README.en.md","requirements-semantic.txt","em.py",
                     ".github/workflows/test.yml","CONTRIBUTING.md","SECURITY.md"} or
             (parts[0] in FOLDERS and len(parts)>1 and Path(name).suffix in EXTENSIONS
              and "\\" not in name and ":" not in name

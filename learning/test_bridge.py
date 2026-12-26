@@ -100,6 +100,7 @@ class PromptTests(Fixtures):
 class ReleaseTests(Fixtures):
     def test_path_filter(self):
         self.assertTrue(allowed("LICENSE"))
+        self.assertTrue(allowed("README.en.md"))
         for name in ["work/log.py","private/data.json","learning/../sample.py","learning/.env.json",
                      "spec/state.sqlite","learning/private/source.py","research/model.onnx",
                      "examples/personal.jsonl","learning/a\\b.py"]:

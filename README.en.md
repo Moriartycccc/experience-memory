@@ -1,0 +1,88 @@
+# Experience Memory
+
+[![Tests](https://github.com/Moriartycccc/experience-memory/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Moriartycccc/experience-memory/actions/workflows/test.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776ab)](https://www.python.org/)
+[![MIT](https://img.shields.io/badge/License-MIT-26734d)](LICENSE)
+　[简体中文](README.md) · English
+
+**Help an AI assistant remember a correction and recognize when it applies.**
+
+Experience Memory is a local-first Python and SQLite prototype. It stores explicit preferences, procedures supported by checks, and tentative hypotheses separately. A host can request a small amount of relevant context at the start of a task. Codex integration is optional.
+
+## Try it offline
+
+With Git and Python 3.11 or later installed, run the following commands. After cloning, the demo needs no network, third-party packages, model weights, or API keys.
+
+~~~sh
+git clone https://github.com/Moriartycccc/experience-memory.git
+cd experience-memory
+python em.py demo
+~~~
+
+The demo runs 22 CLI calls against a temporary database and removes it on exit. The CLI currently prints Chinese messages. Here is what to look for.
+
+| Observation | What changes |
+|---|---|
+| A CSV identifier reads back as `7` instead of `007` | The importer tries a text column and checks the result. |
+| Repeated checks succeed on the same document | They still count as one source. |
+| A second independent document passes | A fresh process can reuse the procedure. It preserves `00042`. |
+| The next column contains monetary amounts | The identifier rule stays out of the way. |
+| An upstream conversion already discarded the zeros | A failed check suspends the procedure for review. |
+
+The [example importer](learning/persistence_demo.py) implements both strategies in code. It selects a known handler from memory. It never executes stored text. For a real integration, see the [Git archive verifier](learning/release.py).
+
+## Save and correct a preference
+
+Use a separate workspace for experiments. The examples below use explicit, task-scoped statements.
+
+~~~sh
+python em.py --workspace practice remember minutes "List decisions before action items."
+python em.py --workspace practice show minutes
+python em.py --workspace practice correct minutes "Start with open questions." --revision 1
+python em.py --workspace practice show minutes
+~~~
+
+Use the revision printed by `show`. The example assumes a fresh workspace. An outdated revision cannot replace a newer instruction.
+
+| Command | Purpose |
+|---|---|
+| `python em.py --help` | List commands and options. |
+| `python em.py --workspace practice status` | Check the local store. |
+| `python em.py --workspace practice pause minutes --revision 2` | Stop using the current instruction. Use `correct` with the new revision to reactivate it. |
+| `python em.py --workspace practice forget SOURCE_ID --confirm` | Irreversibly erase a source and invalidate dependent conclusions. |
+
+Keep the source ID printed when saving. A correction supersedes a prior version. Forgetting the newer source does not reactivate older instructions. To keep a statement out of shell history, omit its text argument and supply it on standard input.
+
+## What enters the next task?
+
+- An explicit user requirement can apply immediately. A one-turn override does not rewrite it.
+- A procedure needs matching goal, artifact and environment, plus successful checks from two independently identified episodes. The host is responsible for valid checks and stable source IDs.
+- Ordinary execution excludes tentative hypotheses. The default context budget is three items and 1,200 characters, with oversized entries skipped intact.
+
+The [JSON interface](learning/context.py) reads a single request from standard input. For example, after the exercise above, pass the following JSON to `python -m learning.context read --workspace practice`.
+
+~~~json
+{"task":"minutes","mode":"execute","limit":3,"budget":1200}
+~~~
+
+## Optional Codex integration
+
+- Use the [repository skill](.agents/skills/experience-memory/SKILL.md) to read or update project memory.
+- `python em.py install` generates a project-level hook configuration.
+- `python em.py daily` generates a user-level configuration for a specific Windows workspace layout. Check [the directory rules](learning/daily.py) before enabling it. The routing vocabulary is primarily Chinese.
+
+Review scripts and paths before trusting them in Codex. Neither installer overwrites a different configuration or grants trust. Use [Codex hooks](https://developers.openai.com/codex/hooks/) to review or disable them. The default hook workspace is `experience-memory`, separate from the practice workspace.
+
+## Storage and privacy
+
+SQLite files under `private/` are **plaintext**. Keep them out of shared repositories. Store different users' data separately. Workspace names do not enforce access control.
+
+Hooks inspect the current prompt without importing chat history or automatically saving conversations. A personal match produces a lookup hint. Material an assistant subsequently reads may be sent to its configured model provider. A stored preference never grants permission to perform an action.
+
+## Development
+
+Run `python -B -m unittest discover`. CI covers Windows and Ubuntu on Python 3.11 and 3.12. Optional checks skip when their dependencies are absent. Most [design notes](design/10-context.md), [experimental results](design/09-decisions.md) and [contribution guidelines](CONTRIBUTING.md) are in Chinese. Please use synthetic examples in bug reports.
+
+## License
+
+[MIT](LICENSE) © 2026 Moriartycccc. Third-party dependencies and optional models retain their own licenses.
