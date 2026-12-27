@@ -6,7 +6,7 @@ import time
 import unicodedata
 
 from spec.reference import Store, encode, key, require
-from .context import snapshot, task_scope
+from .context import snapshot, task_scope, mute_clause
 from .engine import PRIVATE, LOCAL, PROXY, MAYBE, DISCARD, Learner, opaque, direct
 from .episodes import DANGER
 from .routing import route, TASKS
@@ -156,6 +156,7 @@ def inventory(path,space,now,revision=None):
                (SELECT COUNT(DISTINCT e.root) FROM evidence v JOIN event e ON e.id=v.event
                 WHERE v.rev=h.id AND v.stance='support' AND e.erased IS NULL) AS episodes
                FROM head h JOIN slot s ON h.slot=s.id WHERE s.facet LIKE 'auto.%' AND h.state!='erased'"""
+        sql+=mute_clause(db)
         args=()
         if revision is not None:
             sql+=" AND h.id=?"
@@ -167,12 +168,13 @@ def inventory(path,space,now,revision=None):
                 if r["since"]<=now and (r["until_at"] is None or now<r["until_at"])]
 
 
-def forget(path,space,rev,now):
+def forget(path,space,rev,now,*,expected=None):
     """Erase this automatic decision and all its older versions, never another slot."""
     require(Path(path).is_file() and type(rev) is int,"missing automatic record")
     db=open_store(path,space)
     try:
         epoch=db.epoch
+        require(expected is None or epoch==expected,'stale revision')
         roots=[r[0] for r in db.run("""SELECT DISTINCT e.root FROM head h JOIN slot s ON s.id=h.slot
             JOIN revision r ON r.slot=h.slot JOIN evidence v ON v.rev=r.id JOIN event e ON e.id=v.event
             WHERE h.id=? AND s.facet LIKE 'auto.%' AND h.state!='erased' AND e.erased IS NULL""",(rev,))]
@@ -273,9 +275,27 @@ def learn_work(path,space,data,now):
     finally:
         db.db.close()
 
+def review_request(text):
+    """Recognize a request to inspect memory before considering topical triggers."""
+    return (isinstance(text,str) and len(text)<=200 and not re.search(
+        r"不要|别查|别看|不用|举例|假如|模拟|引用|测试用|\n|[“”「」]",text)
+        and bool(re.search(r"(?:你|它|助手|经验记忆|记忆库).{0,10}(?:记住|记得|记下|记录|保存|学到)(?:了|过)?(?:些|了些)?(?:什么|哪些)(?!是)|"
+                           r"(?:看看|查看|列出|打开|展示|查查|显示|管理)(?:一下|所有|现在|我的|你的|已有|全部|已保存的|当前|个人|的|本地|长期|自动|经验){0,5}记忆|"
+                           r"(?:经验记忆|长期记忆|记忆库)(?:里|现在|中|都|有|保存|包含){1,6}(?:什么|哪些|多少)|"
+                           r"你对我(?:都)?(?:知道|了解)(?:些|多少|什么)",text)))
+
+
+def review_hint(root):
+    return ("经验记忆 · 用户要核对记忆。请在 "+str(root)+
+            " 运行 python -B em.py memories，按当前结果区分明确要求、工作经验与历史线索。"
+            "默认不展示未请求的历史原话。如需桌面管理，可运行 python -B em.py open。")
+
+
 def advice(path,space,prompt,cwd,root,now):
     """Only static text may reach developer context. Free text stays behind a local lookup."""
     text=normalize(prompt)
+    if review_request(text) and not sensitive(text):
+        return review_hint(root)
     if not text or any(rx.search(text) for rx in (LOCAL,ONE_OFF,DISCARD,PROXY)) or sensitive(text):
         return ""
     if text.startswith(("经验记忆","测试经验记忆","不要","不用","别","临时")):
@@ -291,7 +311,7 @@ def advice(path,space,prompt,cwd,root,now):
                 messages.append(value["step"]+"，"+value["verify"]+"。"+value["except"])
         if row["grade"]!="stated" or not isinstance(value,str):
             continue
-        if kind in POLICIES and value in POLICIES[kind]:
+        if kind in POLICIES:
             cues={"conversation":r"聊聊|聊天|对话|谈谈|陪我|说说|聊点|接着聊",
                   "charts":r"框图|画图|画.{0,8}图|绘制|图表|坐标轴|绘图|作图|波形",
                   "receipt":r"发到QQ|发到qq|发给我|回传|给我发", "length":r"讲讲|解释|分析|介绍|总结|说说|回答|讲解|怎么|为什么|教我|建议|说明|原理|帮我|[?？]",
@@ -301,7 +321,10 @@ def advice(path,space,prompt,cwd,root,now):
                   "reproduce":r"修复|排查|故障|修bug"}
             if re.search(cues[kind],text,re.I) and not re.search(
                     r"只要|只给|别|不要|不用|详细|简洁|简短|简明|简单说|长一点|短一点|重排|不需要|改为|改成",text):
-                messages.append(("回答尽量" if kind=="length" else "")+value)
+                if value in POLICIES[kind]:
+                    messages.append(("回答尽量" if kind=="length" else "")+value)
+                else:
+                    lookups.append(row["id"])
         elif kind in ("task","taste") and " · " in value:
             left,_,right=value.partition(" · ")
             if kind=="task" and (left in text or TASKS.get(route(text))==left):
@@ -337,6 +360,9 @@ def process(data,path,space,root,now=None):
     if not isinstance(prompt,str) or not 1<=len(prompt)<=2000 or sensitive(normalize(prompt)):
         marker.unlink(missing_ok=True)
         return ""
+    if review_request(prompt):
+        marker.unlink(missing_ok=True)
+        return review_hint(root)
     if BYPASS.match(normalize(prompt)) or re.match(r"^(?:帮我|请|用|在)*经验记忆(?:里|中|记住|查看|查询|保存|修改)",prompt):
         marker.unlink(missing_ok=True)
         return ""
@@ -345,9 +371,9 @@ def process(data,path,space,root,now=None):
     marker.write_text(digest,encoding="ascii")
     from .history import candidate, store_excerpt, category, RECALL
     excerpt=candidate(prompt)
-    if excerpt and category(excerpt)!="history" and not RECALL.search(prompt) and not LOCAL.search(prompt):
-        store_excerpt(path,space,data,excerpt,now)
     choice=extract(prompt)
+    if excerpt and (choice or (category(excerpt)!="history" and not RECALL.search(prompt) and not LOCAL.search(prompt))):
+        store_excerpt(path,space,data,excerpt,now)
     if choice:
         remember(path,space,data,choice,now)
         return ""

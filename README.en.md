@@ -31,6 +31,14 @@ The demo runs 22 CLI calls against a temporary database and removes it on exit. 
 
 The [example importer](learning/persistence_demo.py) implements both strategies in code. It selects a known handler from memory. It never executes stored text. For a real integration, see the [Git archive verifier](learning/release.py).
 
+## Review memory locally
+
+In v0.12, run `python em.py open` or double-click **Open-Memory.cmd** on Windows. The local dashboard shows current requirements and methods separately from historical excerpts. Inspect sources, preview a prompt, correct a preference, or temporarily mute a record. The interface is in Chinese. The example screenshot uses synthetic data.
+
+[![A local memory entry and its source](design/desk.png)](design/14-desk.md)
+
+The dashboard uses a temporary loopback server. It closes on explicit exit or after 15 minutes of inactivity. Keep the temporary URL private. No external assets are loaded.
+
 ## Save and correct a preference
 
 Use a separate workspace for experiments. The examples below use explicit, task-scoped statements.
@@ -67,7 +75,7 @@ The [JSON interface](learning/context.py) reads a single request from standard i
 
 ## Automatic learning with Codex
 
-Version 0.11 learns from supported Chinese preference statements and selected checks after installation and trust review. Cloning the repository or running the demo does not enable collection.
+The opt-in hooks learn from supported Chinese preference statements and selected checks after installation and trust review. Cloning the repository or running the demo does not enable collection.
 
 - `python em.py install` configures the current project. `python em.py daily` configures a user hook for the [supported Windows directories](learning/daily.py).
 - Review both UserPromptSubmit and PostToolUse in [Codex hooks](https://developers.openai.com/codex/hooks/). Re-run the installer when upgrading v0.10. Pass `--read-only` for the old behavior.

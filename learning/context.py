@@ -79,9 +79,16 @@ def snapshot(path, workspace):
         db.close()
 
 
+def mute_clause(db, alias="s"):
+    """Read-only snapshots made before v0.12 may lack the optional table."""
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='muted'").fetchone():
+        return " AND NOT EXISTS(SELECT 1 FROM muted WHERE slot="+alias+".id)"
+    return ""
+
+
 def slots(db, family, subject, scope, facet=None):
     # Narrow by exact indexed context. Only current heads compete for the budget.
-    exact = " AND s.facet=?" if facet else ""
+    exact = (" AND s.facet=?" if facet else "")+mute_clause(db)
     return db.execute("""SELECT s.facet, r.id, r.grade, r.epoch, r.since, r.until_at,
                                 r.state, r.cause, r.payload
            FROM slot s JOIN revision r ON r.id=(

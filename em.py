@@ -22,7 +22,7 @@ def canonical(task):
 
 
 def status(db,space):
-    emit("经验记忆  ·  Experience Memory  0.11")
+    emit("经验记忆  ·  Experience Memory  0.12")
     emit("空间  "+space)
     if db.exists():
         with snapshot(db,space) as conn:
@@ -35,7 +35,7 @@ def status(db,space):
         emit("还没有持久库。首次写入时创建。")
     config=ROOT/".codex"/"hooks.json"
     emit("项目钩子文件  "+("存在，运行状态请在 Codex /hooks 查看" if config.is_file() else "未安装"))
-    emit("运行 python em.py memories 查看自动经验，demo 可在临时库体验。")
+    emit("运行 python em.py open 打开本地管理页，或用 python em.py memories 查看摘要。")
 
 
 def main(argv=None):
@@ -49,6 +49,7 @@ def main(argv=None):
     sub.choices["install"].add_argument("--read-only",action="store_true",help="仅提示，不自动学习")
     sub.add_parser("daily",help="安装用户级日常学习入口，需在 Codex 审核").add_argument(
         "--read-only",action="store_true",help="仅提示，不自动学习")
+    sub.add_parser("open",help="在本机浏览器中查看、纠正和停用经验")
     sub.add_parser("memories",help="查看有效的自动记忆及候选")
     sub.add_parser("recall",help="只读取指定的有效自动记忆").add_argument("ids",type=int,nargs="+")
     sub.add_parser("learning",help="暂停或恢复本机自动学习").add_argument("state",choices=("on","off","status"))
@@ -146,33 +147,22 @@ def main(argv=None):
         from learning.automatic import forget
         forget(path,args.workspace,args.revision,now)
         emit("已撤回该自动记忆及旧版本。")
-    elif cmd in ("memories","recall"):
+    elif cmd=="open":
+        from learning.desk import open_desk
+        open_desk(path,args.workspace)
+    elif cmd=="memories":
+        from learning.review import overview,summary_text
+        emit(summary_text(overview(path,args.workspace,now)))
+    elif cmd=="recall":
         from learning.automatic import inventory
-        if cmd=="memories":
-            from learning.history import available
-            if path.exists():
-                with snapshot(path,args.workspace) as db:
-                    if available(db):
-                        counts=dict(db.execute("SELECT kind,count(*) FROM recollection WHERE erased=0 GROUP BY kind"))
-                        emit("旧原话与线索（不作结论）  "+json.dumps(counts,ensure_ascii=False))
-                        emit("用 find 加关键词查原话，用 source 加编号核对。")
-            from learning.release import SCOPE, FACET
-            for item in call("read",scope=SCOPE,omit=["answer_length"])["items"]:
-                if item["facet"]==FACET and item["source"]=="check":
-                    emit(f'打包检查  {item["grade"]}  证据 {item["episodes"]}  {item["value"]["step"]}')
-            rows=inventory(path,args.workspace,now)
-        else:
-            if len(args.ids)>3:
-                p.error("每次最多三条")
-            rows=[r for i in args.ids for r in inventory(path,args.workspace,now,i)
-                  if r["grade"] in ("stated","supported")]
+        if len(args.ids)>3:
+            p.error("每次最多三条")
+        rows=[r for i in args.ids for r in inventory(path,args.workspace,now,i)
+              if r["grade"] in ("stated","supported")]
         if not rows:
             emit("无匹配的自动记忆。")
         for row in rows:
-            value=row["value"]
-            if isinstance(value,dict):
-                value=json.dumps(value,ensure_ascii=False)
-            emit(f'#{row["id"]}  {row["kind"]}  {row["grade"]}  证据 {row["episodes"]}  {value or "已暂停"}')
+            emit(json.dumps(row,ensure_ascii=False))
     elif cmd=="preview":
         from learning.automatic import advice
         from learning.history import recall_hint

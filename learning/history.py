@@ -98,7 +98,16 @@ def available(conn):
     return conn.execute("SELECT 1 FROM sqlite_master WHERE name='recollection' AND type='table'").fetchone()
 
 
-def find(path,space,query,*,limit=5,hints=False):
+def visible_history(db):
+    mute=""
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='muted'").fetchone():
+        mute=" OR EXISTS(SELECT 1 FROM muted WHERE slot=old.slot)"
+    return """ AND NOT EXISTS (SELECT 1 FROM event e JOIN evidence v ON v.event=e.id
+              JOIN revision old ON old.id=v.rev JOIN head current ON current.slot=old.slot
+              WHERE e.root=r.source AND (old.id!=current.id OR current.state!='live'"""+mute+"))"
+
+
+def find(path,space,query,*,limit=5,hints=False,automatic=False):
     if not path.exists() or not query or len(query)>300:
         return []
     keys=[opaque("cue",t) for t in terms(query)][:48]
@@ -108,10 +117,8 @@ def find(path,space,query,*,limit=5,hints=False):
         if not available(db):
             return []
         restriction=" AND r.kind IN ('personal','practice')" if hints else ""
-        if hints:
-            restriction+=""" AND NOT EXISTS (SELECT 1 FROM event e JOIN evidence v ON v.event=e.id
-              JOIN revision old ON old.id=v.rev JOIN head current ON current.slot=old.slot
-              WHERE e.root=r.source AND (old.id!=current.id OR current.state!='live'))"""
+        if hints or automatic:
+            restriction+=visible_history(db)
         sql="""SELECT r.id,r.occurred,r.kind,r.excerpt,count(*) AS hits FROM cue c
                JOIN recollection r ON r.id=c.doc WHERE r.erased=0 """+restriction+""" AND c.term IN ("""+",".join("?" for _ in keys)+""")
                GROUP BY r.id ORDER BY hits DESC,r.occurred DESC,r.id DESC LIMIT ?"""
@@ -156,7 +163,7 @@ def index_meanings(path,space):
         store.db.close()
 
 
-def semantic_find(path,space,query,limit=5):
+def semantic_find(path,space,query,limit=5,*,automatic=False):
     from .capacity import room_for_work
     if not path.exists() or not room_for_work() or not 2<=len(query)<=300:
         return []
@@ -168,7 +175,7 @@ def semantic_find(path,space,query,limit=5):
         vec=enc.embed([RECALL.sub("",query)])[0]
         matches=[]
         cursor=db.execute("""SELECT m.doc,m.vector FROM meaning m JOIN recollection r ON m.doc=r.id
-                     WHERE r.erased=0 ORDER BY m.doc DESC LIMIT 10000""")
+                     WHERE r.erased=0 """+(visible_history(db) if automatic else "")+" ORDER BY m.doc DESC LIMIT 10000")
         while batch:=cursor.fetchmany(256):
             matrix=np.frombuffer(b"".join(r[1] for r in batch),dtype="<f2").reshape(-1,512)
             scores=np.einsum("ij,j->i",matrix.astype("float32"),vec)
@@ -187,13 +194,13 @@ def recall_hint(path,space,prompt,root):
     historical=bool(RECALL.search(prompt))
     if not terms(prompt):
         return ""
-    hits=find(path,space,prompt,limit=2,hints=not historical)
+    hits=find(path,space,prompt,limit=2,hints=not historical,automatic=True)
     selected=[]
     if hits and hits[0]["hits"]>=(min(2,len(terms(prompt))) if historical else 3):
         selected=[x["id"] for x in hits if x["hits"]==hits[0]["hits"]]
     if historical and len(selected)<2 and (not selected or hits[0]["hits"]<4):
         try:
-            choices=semantic_find(path,space,prompt,limit=2)
+            choices=semantic_find(path,space,prompt,limit=2,automatic=True)
         except (ImportError,ValueError,OSError,RuntimeError):
             choices=[]
         for item in choices:

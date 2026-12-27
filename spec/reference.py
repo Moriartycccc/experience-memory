@@ -345,6 +345,7 @@ class Store:
             return {"value": overlay, "grade": "this_turn"}
         r = self.run("""SELECT h.* FROM head h JOIN slot s ON s.id=h.slot
                       WHERE (s.family,s.subject,s.facet,s.context)=(?,?,?,?)
+                      AND NOT EXISTS(SELECT 1 FROM muted WHERE slot=s.id)
                       AND h.state='live' AND h.since<=? AND (h.until_at IS NULL OR ?<h.until_at)""",
                       (*k, now, now)).fetchone()
         if not r:

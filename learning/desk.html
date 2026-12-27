@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>经验记忆 · 本地管理</title>
+<style>
+:root{--bg:#f5f5f1;--paper:#fff;--ink:#1b3431;--sub:#5c6e6b;--teal:#096659;--light:#e4f2eb;--border:#dbe3de;--red:#9a4134}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{background:white;border:1px solid var(--border);border-radius:8px;padding:7px 14px;cursor:pointer}button:hover{border-color:var(--teal);color:var(--teal)}button:disabled{cursor:default;opacity:.48}button:focus-visible,input:focus,textarea:focus{outline:3px solid #7fcdb5;outline-offset:2px}
+header, .row,.tools,nav,.actions,footer{display:flex;align-items:center;gap:10px}header{border-bottom:1px solid var(--border);background:#fff;min-height:76px;padding:12px max(4vw,calc((100vw - 1200px)/2))}header strong{font-size:21px;font-weight:700}header small{letter-spacing:.13em;font:600 12px system-ui;color:#57817a}header svg{width:36px;height:36px}header .local{font-size:13px;color:var(--teal);margin-left:auto}header .local:before{content:"";width:8px;height:8px;border-radius:50%;background:#269574;display:inline-block;margin-right:.6em}.plain{background:transparent;border-color:transparent;color:var(--sub)}
+main,footer{width:min(1200px,92%);margin:auto}h1{font-size:clamp(25px,3.5vw,38px);margin:0;font-weight:650;letter-spacing:-.04em}h2{font-size:24px;line-height:1.4;margin:12px 0}h3{font-size:14px;margin:0 0 8px}p{margin:0 0 12px}small,.sub,footer{font-size:13px;color:var(--sub)}
+.intro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:34px 0 25px}
+nav{flex-wrap:wrap;border-bottom:1px solid #ccd8d2;gap:26px}nav button{padding:10px 1px 13px;border:none;border-bottom:3px solid transparent;background:none;border-radius:0;color:var(--sub);font-weight:550}nav .on{color:var(--teal);border-color:var(--teal)}.tools{margin:20px 0;justify-content:space-between}input,textarea{width:100%;padding:10px 13px;background:white;border:1px solid #cfdad5;border-radius:9px}textarea{resize:vertical}.tools input{max-width:480px}.grid{display:grid;grid-template-columns:minmax(300px,44%) minmax(0,1fr);align-items:start;gap:22px}
+#list{display:grid;gap:10px;max-height:64vh;overflow:auto;padding:3px}.entry{width:100%;background:var(--paper);text-align:left;padding:16px 18px;border-radius:12px}.entry .row{justify-content:space-between}.entry strong{font-size:16px}.entry .snippet{color:var(--sub);font-size:14px;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.entry.active{background:#f4fcf8;border-color:#3c8f7b;box-shadow:inset 3px 0 var(--teal)}.tag{font-size:12px;color:var(--teal);background:var(--light);padding:3px 9px;border-radius:6px;white-space:nowrap}.tag.off{background:#f3ead9;color:#785425}
+#detail{border:1px solid var(--border);background:white;border-radius:14px;padding:clamp(20px,3vw,34px);min-height:360px;overflow-wrap:anywhere}
+#detail .summary{font-size:18px;line-height:1.8;margin:16px 0 24px;white-space:pre-wrap}.line{border-top:1px solid var(--border);padding-top:18px;margin-top:22px}.inset{background:#f4f6f2;padding:16px;border-radius:8px;margin:10px 0 16px}.inset p{margin:8px 0 0;white-space:pre-wrap}.primary,.primary:hover{background:var(--teal);color:#fff;border-color:var(--teal)}.danger,.danger:hover{color:var(--red);border-color:#e5c8be}.danger:hover{background:#fff2ed}.actions{flex-wrap:wrap;margin-top:20px}.actions .danger{margin-left:auto}.empty{padding:28px 15px;text-align:center;color:var(--sub)}.grow{flex:1}footer{justify-content:space-between;flex-wrap:wrap;padding:22px 0 36px}
+dialog{border:1px solid var(--border);color:var(--ink);max-width:min(500px,92%);border-radius:16px;padding:28px;box-shadow:0 24px 80px #112b2630}dialog::backdrop{background:#102b2860}dialog .actions{justify-content:flex-end}dialog h2{margin-top:0}dialog p,#testResult{white-space:pre-wrap;overflow-wrap:anywhere}.notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;border-radius:10px;padding:10px 18px;max-width:92vw;z-index:3}#pager{display:flex;justify-content:center;align-items:center;gap:12px;margin:12px 0}#refresh{padding:7px 10px}#close{font-size:14px}#testResult{max-height:35vh;overflow:auto}#count{white-space:nowrap}[hidden]{display:none!important}
+@media(max-width:750px){.grid{grid-template-columns:1fr;gap:14px}header small{display:none}header{min-height:61px}header strong{font-size:17px}header .local{font-size:12px}header svg{width:30px}nav{gap:12px;font-size:14px}.intro{margin:20px 0 16px}#list{max-height:36vh}.tools{margin:12px 0}#detail{min-height:200px}.entry{padding:13px 15px}.actions .danger{margin-left:0}.notice{width:max-content}}
+</style></head>
+<body>
+<header><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#9edbc2" d="M3 4h22v23H3z"/><path fill="#409b85" d="M9 10h22v23H9z"/><path fill="#08594e" d="M15 16h22v22H15z"/><path stroke="#fff" stroke-width="2.5" d="M20 23h12m-12 6h8"/></svg>
+<strong>经验记忆</strong><small>EXPERIENCE MEMORY</small><span class="local">仅本机</span><button class="plain" id="close">退出</button></header>
+<main>
+<div class="intro"><div><h1 id="heading">读取本地记忆…</h1><div class="sub" id="subtitle"></div></div>
+<div class="row"><button id="refresh">刷新</button><button class="primary" id="try">试一句话</button></div></div>
+<nav id="nav" aria-label="筛选"></nav>
+<div class="tools"><input type="search" id="search" placeholder="搜索要求或经验" aria-label="搜索"><span id="count" class="sub"></span></div>
+<div class="grid"><section><div id="list"></div><div id="pager"></div></section><section id="detail" aria-live="polite"></section></div>
+</main>
+<footer><span id="space"></span><span>空闲 15 分钟后服务关闭 · 内容仅保存在本机</span></footer>
+<dialog id="dialog"><h2 id="dlgTitle"></h2><p id="dlgText"></p><textarea id="field" rows="4" maxlength="160" aria-label="输入内容"></textarea><p class="inset" id="testResult" hidden></p><div id="issue" role="alert"></div><div class="actions"><button id="cancel">取消</button><button id="confirm" class="primary">确认</button></div></dialog>
+<div id="notice" class="notice" role="status" hidden></div>
+<script nonce="@@NONCE@@">
+'use strict';
+const $=id=>document.getElementById(id),token=location.hash.slice(1);
+history.replaceState(null,'','/');
+let expiry,info,current='all',selected,page=0,version=0,focusSeq=0,timer,toast;
+const tabs={all:'全部记忆',personal:'个人要求',work:'工作经验',paused:'已停用',history:'历史原话'};
+function make(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
+function button(text,fn,cls=''){const n=make('button',text,cls);n.onclick=fn;return n}
+const nice=t=>new Date(t*1000).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'});
+function notify(msg){clearTimeout(toast);$('notice').textContent=msg;$('notice').hidden=false;toast=setTimeout(()=>$('notice').hidden=true,4500)}
+async function api(op,body={}){
+ const res=await fetch('/api',{method:'POST',cache:'no-store',headers:{'X-Desk':token,'Content-Type':'application/json'},body:JSON.stringify({op,...body})});
+ if(!res.ok)throw Error(res.status===409?'记录已更新或输入不符合要求。请取消后刷新。':'本次访问已结束，请重新打开。');
+ clearTimeout(expiry);expiry=setTimeout(end,900000);return res.json()
+}
+function end(){clearTimeout(timer);clearTimeout(expiry);info=null;document.body.replaceChildren(make('p','本次查看已结束，可以关闭页面。','empty'))}
+function problem(e){notify(e instanceof TypeError?'服务已关闭，请重新启动本地管理页。':e.message)}
+function switchTab(code){current=code;selected=null;page=0;$('search').value='';render().catch(problem)}
+async function refresh(){info=await api('list');const act=info.rows.filter(x=>x.enabled),work=act.filter(x=>x.group==='work').length;
+ $('heading').textContent='正在使用 '+act.length+' 条记忆';
+ $('subtitle').textContent='个人要求 '+(act.length-work)+'  ·  工作经验 '+work+'  ·  历史原话 '+info.excerpts+' 段';
+ $('space').textContent='工作空间  /  '+info.space;
+ await render()
+}
+async function render(){
+ const ticket=++version;focusSeq++;
+ const archive=current==='history',q=$('search').value.trim().toLowerCase();
+ $('search').placeholder=archive?'输入原话中的关键词':'搜索要求或经验';
+ $('nav').replaceChildren(...Object.entries(tabs).map(([k,v])=>button(v,()=>switchTab(k),k===current?'on':'')));
+ let items,total;
+ if(archive){
+   const data=await api('history',{query:q,page});if(ticket!==version)return;
+   total=data.total;if(!data.rows.length&&page){page--;return render()}
+   items=data.rows.map(r=>({...r,title:{history:'旧对话',personal:'个人线索',practice:'工作线索'}[r.kind]||'历史片段',text:r.excerpt,since:r.occurred,archive:true}));
+ }else{
+   items=info.rows.filter(r=>(current==='all'||r.group===current||(current==='paused'&&r.muted))&&
+     (r.title+' '+r.text+' '+r.facet).toLowerCase().includes(q));total=items.length
+ }
+ $('count').textContent='共 '+total+(archive?' 段':' 条');
+ $('list').replaceChildren();$('pager').replaceChildren();$('detail').replaceChildren();
+ if(!items.length){
+   $('list').append(make('div',q?'没有匹配项':'这里还没有记录','empty'));
+   $('detail').append(make('div',archive?'只有导入或自动学习保存的原话才会在这里出现。':'选中一条记忆，可查看适用条件和来源。','empty'));return
+ }
+ if(archive&&total>16){
+   const prev=button('上一页',()=>{page--;selected=null;render().catch(problem)}),next=button('下一页',()=>{page++;selected=null;render().catch(problem)});
+   prev.disabled=!page;next.disabled=(page+1)*16>=total;$('pager').append(prev,make('small',(page+1)+' / '+Math.ceil(total/16)),next)
+ }
+ for(const r of items){
+   const n=button('',()=>show(r).catch(problem),'entry');
+   n.dataset.id=r.id;const line=make('div','','row');
+   line.append(make('strong',r.title),make('span',r.archive?nice(r.since):r.muted?'已停用':r.display,r.enabled?'tag':'tag off'));
+   n.append(line,make('div',r.text||'当前不参与提示','snippet'));$('list').append(n)
+ }
+ await show(items.find(r=>r.id===selected)||items[0])
+}
+async function show(r){
+ const seq=++focusSeq;selected=r.id;
+ for(const n of $('list').children)n.classList.toggle('active',Number(n.dataset.id)===selected);
+ const view=$('detail');view.replaceChildren();
+ view.append(make('small',(r.archive?'原话':'记忆')+' #'+r.id+'    /    '+nice(r.since)),make('h2',r.title),
+  make('p',r.text||'这条记录已失效。','summary'));
+ if(r.archive){
+  view.append(make('p','过去说过的话可能已经不适用。线索不会直接当成长期要求。','inset'));
+  view.append(button('忘掉这段原话',()=>change(r,'erase-source'),'danger'));return
+ }
+ if(r.value&&typeof r.value==='object'){
+  view.append(make('h3','如何复查'),make('p',r.value.verify),make('h3','不适用的情况'),make('p',r.value.except))
+ }
+ const actions=make('div','','actions');
+ if(r.edit)actions.append(button('纠正内容',()=>change(r,'edit'),'primary'));
+ if(r.canMute)actions.append(button(r.muted?'恢复使用':'暂时停用',()=>change(r,r.muted?'resume':'mute')));
+ if(r.canForget)actions.append(button('忘掉',()=>change(r,'forget'),'danger'));
+ view.append(actions);
+ if(r.muted)view.append(make('p','已停用。自动提示会跳过这条记录。','inset'));
+ const details=make('div','','line');details.append(make('h3','依据 · '+r.episodes+' 个独立来源'),make('p','读取依据…','sub'));view.append(details);
+ const proof=await api('evidence',{id:r.id});if(seq!==focusSeq)return;
+ details.lastChild.remove();
+ for(const source of proof){
+  const piece=make('div','','inset');
+  const role=({check:'工具检查通过',failure:'发现反例',statement:'用户原话',resolve:'明确更正',choice:'倾向线索'})[source.role]||'历史证据';
+  piece.append(make('small',role+'  ·  '+nice(source.at)+(source.number?'  ·  原话 #'+source.number:'')));
+  piece.append(make('p',source.quote||(source.role==='check'?'保留了可归因的检查记录，没有保存终端正文。':'未单独保留原话片段。')));
+  details.append(piece)
+ }
+}
+function modal(title,help,label,initial,fn,danger=false){
+ $('dlgTitle').textContent=title;$('dlgText').textContent=help;$('issue').textContent='';$('testResult').hidden=true;
+ $('field').hidden=initial===null;$('field').value=initial||'';$('field').maxLength=title==='试一句话'?500:160;
+ const submit=$('confirm');submit.textContent=label;submit.className=danger?'danger':'primary';
+ submit.onclick=async()=>{submit.disabled=true;$('issue').textContent='';try{await fn($('field').value.trim())}catch(e){$('issue').textContent=e.message}finally{submit.disabled=false}};
+ $('dialog').showModal();if(initial!==null)$('field').focus();else $('cancel').focus()
+}
+function change(r,op){
+ const epoch=info.epoch;
+ const labels={edit:'纠正内容',mute:'暂时停用',resume:'恢复使用',forget:'忘掉这条记忆','erase-source':'忘掉这段原话'};
+ const explanations={edit:'保留原版本，今后使用更正后的内容。'+(r.facet==='auto.task'?'请保留任务名和分隔符。':r.facet==='auto.taste'?'只修改喜欢或不喜欢，保留对象名称。':''),
+ mute:'不再自动提示这条记忆。你可以随时恢复使用。',resume:'之后遇到匹配的任务，系统会重新考虑这条记忆。',
+ forget:'将擦除这项判断、旧版本及关联的原话，无法撤销。原始会话和备份不会被改动。',
+ 'erase-source':'将擦除选中的原话并停用依赖它的判断，无法撤销。不会改动原始会话或备份。'};
+ const danger=op==='forget'||op==='erase-source';
+ modal(labels[op],explanations[op]+'\n\n'+(op==='edit'?r.title:r.text.slice(0,120)),danger?'确认忘掉':op==='edit'?'保存更正':labels[op],op==='edit'?r.text:null,async text=>{
+  await api(op,{id:r.id,epoch,text,confirm:danger});$('dialog').close();selected=danger?null:r.id;await refresh();notify('已更新。下次任务会读取最新状态。')
+ },danger)
+}
+$('try').onclick=()=>modal('试一句话','只预览可能出现的提示，不写入记忆，不调用外部模型。','查看提示','',async prompt=>{
+ if(!prompt)throw Error('请先输入一句话。');
+ const result=await api('preview',{prompt});$('testResult').textContent=result.text||'没有适用的提示。';$('testResult').hidden=false
+});
+$('refresh').onclick=()=>refresh().catch(problem);
+$('cancel').onclick=()=>$('dialog').close();
+$('search').oninput=()=>{clearTimeout(timer);version++;focusSeq++;page=0;selected=null;timer=setTimeout(()=>render().catch(problem),160)};
+$('close').onclick=async()=>{try{await api('exit')}finally{end()}};
+if(!token)end();else refresh().catch(problem);
+</script></body></html>

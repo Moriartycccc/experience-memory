@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS slot (
   UNIQUE(family, subject, facet, context)
 ) STRICT;
 
+-- Suppression is separate from evidence. New checks can still invalidate a muted method.
+CREATE TABLE IF NOT EXISTS muted (
+  slot INTEGER PRIMARY KEY REFERENCES slot(id), changed INTEGER NOT NULL
+) STRICT;
+
 CREATE INDEX IF NOT EXISTS slot_lookup ON slot(family,subject,context,facet);
 
 -- The head is always the last revision, even if blocked or erased.
