@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-import subprocess
 import sys
 import time
 
@@ -96,29 +95,17 @@ def event(data, db, workspace, root=ROOT):
     return {"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":text}}
 
 
-def config(root=ROOT, python=sys.executable):
-    # Bind to this checkout, including when a turn starts in a subdirectory.
-    script=Path(root).resolve()/"learning"/"bridge.py"
-    command=subprocess.list2cmdline([str(Path(python).resolve()),"-I","-B",str(script),"hook"])
-    require(not re.search(r"[\r\n&|<>$%!\x60;()']",command),"unsupported command path")
-    return {"hooks":{"UserPromptSubmit":[{"hooks":[
-        {"type":"command","command":command,"timeout":3}]}]}}
+def config(root=ROOT, python=sys.executable, *, learn=True):
+    from .hooks import configuration
+    return configuration(root,python=python,learn=learn)
 
 
-def install(root=ROOT):
+def install(root=ROOT, *, learn=True):
+    from .hooks import install_at
     path=Path(root)/".codex"/"hooks.json"
-    desired=config(root)
     require(not path.parent.is_symlink() and path.parent.resolve()==Path(root).resolve()/".codex",
             "unexpected config directory")
-    path.parent.mkdir(exist_ok=True)
-    if path.exists():
-        require(not path.is_symlink() and json.loads(path.read_text(encoding="utf8"))==desired,
-                "preserve existing hooks")
-        return "unchanged"
-    with path.open("x",encoding="utf8") as f:
-        json.dump(desired,f,ensure_ascii=False,indent=2)
-        f.write("\n")
-    return "created"
+    return install_at(path,root,learn=learn)
 
 
 def cli():
@@ -148,6 +135,10 @@ def cli():
 
 
 if __name__=="__main__":
+    if sys.argv[1:] in (["hook","--learn"],["hook","--work"]):
+        from .hooks import run
+        run(ROOT,False,sys.argv[2]=="--work")
+        sys.exit(0)
     try:
         result=cli()
         if result is not None:

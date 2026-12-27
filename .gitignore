@@ -17,3 +17,4 @@ venv/
 .pytest_cache/
 .coverage
 reports/
+/.codex/hooks.json.bak-*

@@ -79,24 +79,31 @@ python em.py --workspace practice show 整理会议纪要
 
 ## 接入 Codex
 
-命令行可以独立使用。想让 Codex 主动查找经验，可以从项目技能开始，再按需选择自动提示。
+**v0.11 把学习接到了日常任务里。** 安装并信任学习钩子后，平时说“以后回答简洁一点”就可以了。说“这次详细讲讲”不会重写平时的偏好。工作经验来自可核对的检查结果，不能凭助手自己说“已完成”升级。
 
-| 入口 | 启用方式 | 范围 |
+| 入口 | 启用方式 | 作用范围 |
 |---|---|---|
-| [项目技能](.agents/skills/experience-memory/SKILL.md) | 在仓库会话里使用 `$experience-memory` | 读写明确指定的任务记忆 |
-| [项目钩子](learning/bridge.py) | `python em.py install` | 当前仓库及其非嵌套仓库子目录 |
-| [日常钩子](learning/daily.py) | `python em.py daily` | 特定 Windows 文档目录布局，见[日常试用指南](design/12-daily.md) |
+| [项目技能](.agents/skills/experience-memory/SKILL.md) | 在仓库里使用 $experience-memory | 按需查询和手动更新 |
+| 自动学习 | `python em.py install` | 当前项目 |
+| 日常聊天 | `python em.py daily` | [受支持的 Windows 目录](design/13-automatic.md) |
 
-安装命令会生成配置，不会覆盖不同的已有配置或代你授予信任。审核脚本和路径后，在 Codex 的 `/hooks` 中检查或停用。启用日常入口后，在支持的目录里新开会话，发送 **经验记忆自检**。
+安装前请阅读[自动学习与隐私说明](design/13-automatic.md)。安装命令默认生成两种事件的配置，在 Codex 中审核并信任后生效。已有 v0.10 用户需重新运行安装命令并审核变更。只要只读提示可加 `--read-only`。仅克隆、运行演示或安装项目技能，不会开启自动写入。
 
-练习空间与自动入口默认使用的 `experience-memory` 空间相互独立。个人要求命中时，钩子只提示有记录，正文由技能按需读取。[接入细节](design/11-codex.md) · [Codex 钩子说明](https://developers.openai.com/codex/hooks/)
+~~~sh
+python em.py memories
+python em.py find "会议纪要"
+python em.py learning off
+python em.py learning on
+~~~
+
+想让旧会话也能被查到？`python em.py history` 先清点，确认后用 `python em.py history --apply` 导入。压缩会话需要可选的 zstandard 包。**默认不会回扫历史**。可另行启用[本地语义检索](design/13-automatic.md)。
 
 ## 数据与使用边界
 
-- **存在哪里？** 默认使用 `private/` 下的明文 SQLite 文件。迁移时请单独保留数据库，不要把它上传到公开仓库。命令行参数也可能留在终端历史中。
-- **会自动记录聊天吗？** 钩子不扫描历史或自动保存整段聊天。核心演示在本机运行。交给助手的上下文可能随请求发送给当前模型服务商。
-- **怎么避免越记越多？** 普通执行默认至多返回 3 条、共 1,200 个字符的记录。发生冲突、失效或已撤回的内容不会继续参与决策。
-- **模型猜错了怎么办？** 联想和已验证的经验分开处理。单次猜想不会进入普通执行上下文，沉默也不会增加证据。历史记忆不授予任何操作权限。
+- 默认使用 `private/` 下的明文 SQLite。不要提交私人库。命令参数可能留在终端历史中。
+- 自动学习可以保存偏好、工作检查结果和选中的用户原话。补学还会保存筛选后的普通用户消息。不会复制整段助手答复或终端输出。过滤器可能漏掉敏感内容，处理敏感任务前请先暂停。
+- 自由文本只通过匹配编号提示读取。助手读到的内容可能随请求发送给当前模型服务商。普通执行排除单次猜想。以往的经历不授予操作权限。
+- 目前支持有限的中文表达、unittest、pytest 与本仓库源码包核验。它不等同于保留完整上下文。[查看、暂停与撤回](design/13-automatic.md)
 
 ## 开发与实验
 

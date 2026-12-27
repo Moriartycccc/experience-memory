@@ -22,7 +22,7 @@ def canonical(task):
 
 
 def status(db,space):
-    emit("经验记忆  ·  Experience Memory  0.10")
+    emit("经验记忆  ·  Experience Memory  0.11")
     emit("空间  "+space)
     if db.exists():
         with snapshot(db,space) as conn:
@@ -35,7 +35,7 @@ def status(db,space):
         emit("还没有持久库。首次写入时创建。")
     config=ROOT/".codex"/"hooks.json"
     emit("项目钩子文件  "+("存在，运行状态请在 Codex /hooks 查看" if config.is_file() else "未安装"))
-    emit("运行 python em.py demo 可用临时库体验，--help 查看命令。")
+    emit("运行 python em.py memories 查看自动经验，demo 可在临时库体验。")
 
 
 def main(argv=None):
@@ -46,7 +46,26 @@ def main(argv=None):
     for name,desc in [("status","检查本地库"),("demo","用临时库体验跨会话学习"),
                       ("install","生成项目钩子，保留现有配置")]:
         sub.add_parser(name,help=desc)
-    sub.add_parser("daily",help="安装可选的用户级日常入口，需在 Codex 审核")
+    sub.choices["install"].add_argument("--read-only",action="store_true",help="仅提示，不自动学习")
+    sub.add_parser("daily",help="安装用户级日常学习入口，需在 Codex 审核").add_argument(
+        "--read-only",action="store_true",help="仅提示，不自动学习")
+    sub.add_parser("memories",help="查看有效的自动记忆及候选")
+    sub.add_parser("recall",help="只读取指定的有效自动记忆").add_argument("ids",type=int,nargs="+")
+    sub.add_parser("learning",help="暂停或恢复本机自动学习").add_argument("state",choices=("on","off","status"))
+    remove=sub.add_parser("forget-auto",help="忘记一条自动记忆及其旧版")
+    remove.add_argument("revision",type=int)
+    remove.add_argument("--confirm",action="store_true",required=True)
+    hist=sub.add_parser("history",help="清点个人 Codex 会话。仅 --apply 导入可用的历史原话")
+    hist.add_argument("--home",type=Path,help="Codex 数据根目录")
+    hist.add_argument("--apply",action="store_true",help="建立仅限本机的明文历史索引")
+    sub.add_parser("index-history",help="用已安装的本地 BGE 为历史原话建向量索引")
+    search=sub.add_parser("find",help="搜索历史原话")
+    search.add_argument("query")
+    search.add_argument("--semantic",action="store_true",help="按本地向量相似度查找")
+    sub.add_parser("source",help="按编号核对原话").add_argument("ids",nargs="+",type=int)
+    erase=sub.add_parser("forget-source",help="删除原话和直接派生记录")
+    erase.add_argument("number",type=int)
+    erase.add_argument("--confirm",action="store_true",required=True)
     sub.add_parser("preview",help="预览提示，不发送消息").add_argument("prompt")
     for name,desc in [("show","查看任务要求"),("remember","记一条明确要求"),
                       ("correct","更正已有要求"),("pause","停用已有要求")]:
@@ -78,36 +97,90 @@ def main(argv=None):
         emit("同一次工作重试没有增加证据。两份独立单据通过检查后，方法才可用。")
         emit("新进程导入 00042 → "+result["automatic"]["output"])
         emit("反例出现后暂停旧方法。更正与撤回测试通过。演示库已清理。")
-    elif cmd=="daily":
+    elif cmd in ("daily","install"):
         import os
-        import subprocess
-        import re
+        from learning.hooks import install_at
         if args.db or args.workspace!=WORKSPACE:
             p.error("安装只对默认空间生效")
-        home=Path(os.environ.get("CODEX_HOME") or (Path.home()/".codex"))
-        installer=(ROOT/"learning/daily.py").resolve(strict=True)
-        if not home.is_absolute() or not home.is_dir():
-            p.error("请先安装并初始化 Codex")
-        command=subprocess.list2cmdline([str(Path(sys.executable).resolve()),"-I","-B",str(installer)])
-        if re.search(r"[\r\n&|<>$%!\x60;()']",command):
-            p.error("请使用不含 shell 特殊字符的路径")
-        target=home/"hooks.json"
-        expected={"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":command,"timeout":3}]}]}}
-        if target.exists():
-            if target.is_symlink() or json.loads(target.read_bytes())!=expected:
-                p.error("已存在其他钩子，请手动合并。原文件未改动。")
-            emit("已有相同的日常入口。")
+        if cmd=="daily":
+            home=Path(os.environ.get("CODEX_HOME") or (Path.home()/".codex"))
+            if not home.is_absolute() or not home.is_dir():
+                p.error("请先安装并初始化 Codex")
+            result=install_at(home/"hooks.json",ROOT,daily=True,learn=not args.read_only)
         else:
-            with target.open("x",encoding="utf8") as f:
-                json.dump(expected,f,ensure_ascii=False,indent=2)
-                f.write("\n")
-            emit("已生成日常钩子。请在 Codex /hooks 中审核命令。")
-    elif cmd=="install":
+            result=install(learn=not args.read_only)
+        emit(result+" · "+("只读提示" if args.read_only else "自动学习聊天偏好与受支持的工作检查")+
+             "。请在 Codex /hooks 中审核命令。")
+    elif cmd=="learning":
         if args.db or args.workspace!=WORKSPACE:
-            p.error("安装只对默认空间生效")
-        emit(("已创建" if install()=="created" else "已存在")+"项目钩子。请在 Codex 中审核 /hooks。")
+            p.error("开关仅用于默认自动入口")
+        pause=path.parent/"learning.paused"
+        if args.state=="off":
+            pause.parent.mkdir(parents=True,exist_ok=True)
+            pause.touch()
+        elif args.state=="on":
+            pause.unlink(missing_ok=True)
+        emit("自动学习已暂停" if pause.exists() else "自动学习未暂停。需安装并信任学习入口才会运行。")
+    elif cmd=="index-history":
+        from learning.history import index_meanings
+        emit("新增历史向量 "+str(index_meanings(path,args.workspace)))
+    elif cmd in ("history","find","source","forget-source"):
+        from learning.history import import_all,find,sources,forget_source
+        if cmd=="history":
+            import os
+            base=args.home or Path(os.environ.get("CODEX_HOME") or Path.home()/".codex")
+            emit(json.dumps(import_all(base,path,args.workspace,apply=args.apply),ensure_ascii=False))
+        elif cmd=="forget-source":
+            forget_source(path,args.workspace,args.number,now)
+            emit("该原话及直接依赖已从本地经验库撤回。")
+        else:
+            from learning.history import semantic_find
+            hits=((semantic_find if args.semantic else find)(path,args.workspace,args.query) if cmd=="find"
+                  else sources(path,args.workspace,args.ids) if path.exists() else [])
+            if not hits:
+                emit("没有可用的历史原话。")
+            for row in hits:
+                emit("来源 #{}  {}  {}  {}".format(row["id"],time.strftime("%Y-%m-%d",time.localtime(row["occurred"])),
+                     row["kind"],json.dumps(row["excerpt"],ensure_ascii=False)))
+    elif cmd=="forget-auto":
+        from learning.automatic import forget
+        forget(path,args.workspace,args.revision,now)
+        emit("已撤回该自动记忆及旧版本。")
+    elif cmd in ("memories","recall"):
+        from learning.automatic import inventory
+        if cmd=="memories":
+            from learning.history import available
+            if path.exists():
+                with snapshot(path,args.workspace) as db:
+                    if available(db):
+                        counts=dict(db.execute("SELECT kind,count(*) FROM recollection WHERE erased=0 GROUP BY kind"))
+                        emit("旧原话与线索（不作结论）  "+json.dumps(counts,ensure_ascii=False))
+                        emit("用 find 加关键词查原话，用 source 加编号核对。")
+            from learning.release import SCOPE, FACET
+            for item in call("read",scope=SCOPE,omit=["answer_length"])["items"]:
+                if item["facet"]==FACET and item["source"]=="check":
+                    emit(f'打包检查  {item["grade"]}  证据 {item["episodes"]}  {item["value"]["step"]}')
+            rows=inventory(path,args.workspace,now)
+        else:
+            if len(args.ids)>3:
+                p.error("每次最多三条")
+            rows=[r for i in args.ids for r in inventory(path,args.workspace,now,i)
+                  if r["grade"] in ("stated","supported")]
+        if not rows:
+            emit("无匹配的自动记忆。")
+        for row in rows:
+            value=row["value"]
+            if isinstance(value,dict):
+                value=json.dumps(value,ensure_ascii=False)
+            emit(f'#{row["id"]}  {row["kind"]}  {row["grade"]}  证据 {row["episodes"]}  {value or "已暂停"}')
     elif cmd=="preview":
-        emit(hint(args.prompt,path,args.workspace,now) or "没有适用提示。")
+        from learning.automatic import advice
+        from learning.history import recall_hint
+        result=hint(args.prompt,path,args.workspace,now)
+        if not (path.parent/"learning.paused").exists():
+            result=result or advice(path,args.workspace,args.prompt,Path.cwd(),ROOT,now)
+            result=result or recall_hint(path,args.workspace,args.prompt,ROOT)
+        emit(result or "没有适用提示。")
     elif cmd=="forget":
         reply=call("forget",episode=args.episode)
         emit("撤回结果  "+reply["status"])
@@ -147,5 +220,5 @@ def main(argv=None):
 if __name__=="__main__":
     try:
         main()
-    except (ValueError,TypeError,KeyError,OSError,sqlite3.Error,RuntimeError):
+    except (ImportError,ValueError,TypeError,KeyError,OSError,sqlite3.Error,RuntimeError):
         sys.exit("未完成操作。请核对数据库、工作空间、版本、来源及输入是否符合长期保存条件。")

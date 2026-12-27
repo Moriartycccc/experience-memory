@@ -137,6 +137,18 @@ class ReleaseTests(Fixtures):
         path=self.root/"one.zip"
         first=build(repo,path,self.db,"fixture")
         self.assertTrue(first["verified"])
+        from .automatic import learn_release
+        data=dict(cwd=str(repo),tool_name="Bash",tool_input=dict(command="python -B -m learning.release one.zip"),
+                  tool_response=json.dumps(first))
+        with patch("learning.release.ROOT",repo):
+            outside=repo.parent/"other.sqlite"
+            with self.assertRaises(FileNotFoundError):
+                learn_release(outside,"fixture",data,20)
+            self.assertFalse(outside.exists())
+            (repo/"one.zip").write_bytes(path.read_bytes())
+            self.assertEqual(learn_release(outside,"fixture",data,21)["epoch"],2)
+            self.assertEqual(learn_release(outside,"fixture",data,22)["actions"],{"replay":1})
+            self.assertEqual(learn_release(outside,"fixture",dict(data,tool_response="{}"),23),"skip")
         with self.assertRaises(ValueError):
             build(repo,path,self.db,"fixture")
         with zipfile.ZipFile(path,"a") as z:

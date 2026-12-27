@@ -65,19 +65,21 @@ The [JSON interface](learning/context.py) reads a single request from standard i
 {"task":"minutes","mode":"execute","limit":3,"budget":1200}
 ~~~
 
-## Optional Codex integration
+## Automatic learning with Codex
 
-- Use the [repository skill](.agents/skills/experience-memory/SKILL.md) to read or update project memory.
-- `python em.py install` generates a project-level hook configuration.
-- `python em.py daily` generates a user-level configuration for a specific Windows workspace layout. Check [the directory rules](learning/daily.py) before enabling it. The routing vocabulary is primarily Chinese.
+Version 0.11 learns from supported Chinese preference statements and selected checks after installation and trust review. Cloning the repository or running the demo does not enable collection.
 
-Review scripts and paths before trusting them in Codex. Neither installer overwrites a different configuration or grants trust. Use [Codex hooks](https://developers.openai.com/codex/hooks/) to review or disable them. The default hook workspace is `experience-memory`, separate from the practice workspace.
+- `python em.py install` configures the current project. `python em.py daily` configures a user hook for the [supported Windows directories](learning/daily.py).
+- Review both UserPromptSubmit and PostToolUse in [Codex hooks](https://developers.openai.com/codex/hooks/). Re-run the installer when upgrading v0.10. Pass `--read-only` for the old behavior.
+- Inspect automatic records with `python em.py memories`. Pause with `python em.py learning off` and resume with `python em.py learning on`. The default hook workspace is `experience-memory`, separate from the practice workspace.
+- Supported checks include simple unittest and pytest commands and the project archive verifier. Repeated tests in one session are one source. This is a limited heuristic, not proof that a particular edit fixed a bug.
+- Optional history import is separate. `python em.py history` previews counts. `python em.py history --apply` stores selected past user messages from active and archived Codex sessions. Install zstandard to read compressed files. Use `python em.py find "query"` to search local history.
 
 ## Storage and privacy
 
-SQLite files under `private/` are **plaintext**. Keep them out of shared repositories. Store different users' data separately. Workspace names do not enforce access control.
+Automatic learning saves matching preferences, selected user excerpts, check outcomes and opaque turn markers locally. History import can store ordinary user messages too. SQLite files under `private/` are **plaintext**. Filtering is imperfect. Use separate directories for different users. Pause before sensitive tasks.
 
-Hooks inspect the current prompt without importing chat history or automatically saving conversations. A personal match produces a lookup hint. Material an assistant subsequently reads may be sent to its configured model provider. A stored preference never grants permission to perform an action.
+Free-form memories are referenced by ID. Material an assistant reads may be sent to its configured provider. Commands never gain authorization from memory. To erase an automatic decision, use `python em.py forget-auto REVISION --confirm`. For an excerpt use `python em.py forget-source ID --confirm`. Check identifiers first. This does not delete original transcripts, backups or material already sent to another service.
 
 ## Development
 

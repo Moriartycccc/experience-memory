@@ -1,4 +1,4 @@
-"""Opt-in Codex prompt adapter for ordinary chats. Never stores input or sends data."""
+"""Read-only legacy adapter or an explicitly installed local learning hook."""
 import json
 from pathlib import Path
 import re
@@ -112,6 +112,12 @@ def main():
 
 
 if __name__=="__main__":
+    if sys.argv[1:] in (["--learn"],["--work"]):
+        root=Path(__file__).resolve().parents[1]
+        sys.path.insert(0,str(root))
+        from learning.hooks import run
+        run(root,True,sys.argv[1]=="--work")
+        sys.exit(0)
     try:
         payload=json.dumps(main(),ensure_ascii=False)
     except Exception:

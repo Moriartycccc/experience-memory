@@ -313,6 +313,10 @@ class Store:
         if self.run("SELECT 1 FROM sqlite_master WHERE type='table' AND name='archive_erased'").fetchone():
             archived=bool(self.run("DELETE FROM archive WHERE root=?", (root,)).rowcount)
             self.run("INSERT OR IGNORE INTO archive_erased VALUES (?)", (root,))
+        if self.run("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recollection'").fetchone():
+            self.run("DELETE FROM cue WHERE doc IN (SELECT id FROM recollection WHERE source=?)",(root,))
+            removed=self.run("UPDATE recollection SET excerpt=NULL,erased=1 WHERE source=? AND erased=0",(root,))
+            archived=archived or bool(removed.rowcount)
         require(archived or self.run("SELECT 1 FROM event WHERE root=? AND erased IS NULL", (root,)).fetchone(),
                 "unknown root")
         # Also erase reactions to removed objects, whatever their original root.
