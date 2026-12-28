@@ -17,6 +17,16 @@ from spec.reference import require
 
 def handle(path,space,body):
     op=body["op"]
+    from .insights import cue_hint,edit,view
+    if op=="card":
+        require(type(body["id"]) is int and body["id"]>0,"bad card")
+        rows=view(path,space,body["id"],proof=True)
+        require(rows,"no card")
+        return rows[0]
+    if op=="change-card":
+        require(type(body["id"]) is int and type(body["version"]) is int and body.get("confirm") is True,"bad change")
+        edit(path,space,body["id"],body["version"],body["action"],body.get("summary"))
+        return {"ok":True}
     if op=="list":
         return review.overview(path,space)
     if op=="evidence":
@@ -33,7 +43,7 @@ def handle(path,space,body):
         legacy=hint(prompt,path,space,now)
         extra=""
         if not (path.parent/"learning.paused").exists():
-            extra=advice(path,space,prompt,Path.cwd(),ROOT,now) or recall_hint(path,space,prompt,ROOT)
+            extra=advice(path,space,prompt,Path.cwd(),ROOT,now) or cue_hint(path,space,prompt,ROOT) or recall_hint(path,space,prompt,ROOT)
         return {"text":"\n".join(t for t in [legacy,extra] if t)}
     if op in ("forget","erase-source"):
         require(body.get("confirm") is True,"confirmation required")

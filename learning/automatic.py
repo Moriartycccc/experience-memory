@@ -372,13 +372,27 @@ def process(data,path,space,root,now=None):
     from .history import candidate, store_excerpt, category, RECALL
     excerpt=candidate(prompt)
     choice=extract(prompt)
-    if excerpt and (choice or (category(excerpt)!="history" and not RECALL.search(prompt) and not LOCAL.search(prompt))):
-        store_excerpt(path,space,data,excerpt,now)
+    from .insights import PROTECTED
+    if PROTECTED.search(prompt):
+        marker.unlink(missing_ok=True)
+        return ""
+    deep=(path.parent/"model.enabled").is_file()
+    enqueue=bool(deep and excerpt and not choice and not ONE_OFF.search(prompt)
+                 and not LOCAL.search(prompt) and not re.fullmatch(r"(?:你好|早安|晚安|谢谢|好的|继续|辛苦了)[啊呀啦。!！ ]*",prompt))
+    if excerpt and (enqueue or choice or (category(excerpt)!="history" and not RECALL.search(prompt) and not LOCAL.search(prompt))):
+        store_excerpt(path,space,data,excerpt,now,queue=enqueue)
+    if enqueue:
+        from .worker import wake
+        wake(path)
     if choice:
         remember(path,space,data,choice,now)
         return ""
     result=advice(path,space,prompt,data["cwd"],root,now)
+    if not (LOCAL.search(prompt) or ONE_OFF.search(prompt) or PROXY.search(prompt)):
+        from .insights import cue_hint
+        extra=cue_hint(path,space,prompt,root)
+        result="\n".join(x for x in (result,extra) if x)
     if not result and not LOCAL.search(prompt) and not ONE_OFF.search(prompt) and not (excerpt and category(excerpt)!="history" and not RECALL.search(prompt)):
         from .history import recall_hint
-        return recall_hint(path,space,prompt,root)
+        return recall_hint(path,space,prompt,root,exclude=excerpt if enqueue else None)
     return result

@@ -9,7 +9,7 @@ button,input,textarea{font:inherit;color:inherit}button{background:white;border:
 header, .row,.tools,nav,.actions,footer{display:flex;align-items:center;gap:10px}header{border-bottom:1px solid var(--border);background:#fff;min-height:76px;padding:12px max(4vw,calc((100vw - 1200px)/2))}header strong{font-size:21px;font-weight:700}header small{letter-spacing:.13em;font:600 12px system-ui;color:#57817a}header svg{width:36px;height:36px}header .local{font-size:13px;color:var(--teal);margin-left:auto}header .local:before{content:"";width:8px;height:8px;border-radius:50%;background:#269574;display:inline-block;margin-right:.6em}.plain{background:transparent;border-color:transparent;color:var(--sub)}
 main,footer{width:min(1200px,92%);margin:auto}h1{font-size:clamp(25px,3.5vw,38px);margin:0;font-weight:650;letter-spacing:-.04em}h2{font-size:24px;line-height:1.4;margin:12px 0}h3{font-size:14px;margin:0 0 8px}p{margin:0 0 12px}small,.sub,footer{font-size:13px;color:var(--sub)}
 .intro{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:34px 0 25px}
-nav{flex-wrap:wrap;border-bottom:1px solid #ccd8d2;gap:26px}nav button{padding:10px 1px 13px;border:none;border-bottom:3px solid transparent;background:none;border-radius:0;color:var(--sub);font-weight:550}nav .on{color:var(--teal);border-color:var(--teal)}.tools{margin:20px 0;justify-content:space-between}input,textarea{width:100%;padding:10px 13px;background:white;border:1px solid #cfdad5;border-radius:9px}textarea{resize:vertical}.tools input{max-width:480px}.grid{display:grid;grid-template-columns:minmax(300px,44%) minmax(0,1fr);align-items:start;gap:22px}
+nav{flex-wrap:wrap;border-bottom:1px solid #ccd8d2;gap:19px}nav button{padding:10px 1px 13px;border:none;border-bottom:3px solid transparent;background:none;border-radius:0;color:var(--sub);font-weight:550}nav .on{color:var(--teal);border-color:var(--teal)}.tools{margin:20px 0;justify-content:space-between}input,textarea{width:100%;padding:10px 13px;background:white;border:1px solid #cfdad5;border-radius:9px}textarea{resize:vertical}.tools input{max-width:480px}.grid{display:grid;grid-template-columns:minmax(300px,44%) minmax(0,1fr);align-items:start;gap:22px}
 #list{display:grid;gap:10px;max-height:64vh;overflow:auto;padding:3px}.entry{width:100%;background:var(--paper);text-align:left;padding:16px 18px;border-radius:12px}.entry .row{justify-content:space-between}.entry strong{font-size:16px}.entry .snippet{color:var(--sub);font-size:14px;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .entry.active{background:#f4fcf8;border-color:#3c8f7b;box-shadow:inset 3px 0 var(--teal)}.tag{font-size:12px;color:var(--teal);background:var(--light);padding:3px 9px;border-radius:6px;white-space:nowrap}.tag.off{background:#f3ead9;color:#785425}
 #detail{border:1px solid var(--border);background:white;border-radius:14px;padding:clamp(20px,3vw,34px);min-height:360px;overflow-wrap:anywhere}
@@ -35,7 +35,7 @@ dialog{border:1px solid var(--border);color:var(--ink);max-width:min(500px,92%);
 const $=id=>document.getElementById(id),token=location.hash.slice(1);
 history.replaceState(null,'','/');
 let expiry,info,current='all',selected,page=0,version=0,focusSeq=0,timer,toast;
-const tabs={all:'全部记忆',personal:'个人要求',work:'工作经验',paused:'已停用',history:'历史原话'};
+const tabs={all:'全部记忆',personal:'个人要求',work:'工作经验',cards:'经历归纳',pending:'待核对',paused:'已停用',history:'历史原话'};
 function make(tag,text='',cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
 function button(text,fn,cls=''){const n=make('button',text,cls);n.onclick=fn;return n}
 const nice=t=>new Date(t*1000).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'});
@@ -49,8 +49,11 @@ function end(){clearTimeout(timer);clearTimeout(expiry);info=null;document.body.
 function problem(e){notify(e instanceof TypeError?'服务已关闭，请重新启动本地管理页。':e.message)}
 function switchTab(code){current=code;selected=null;page=0;$('search').value='';render().catch(problem)}
 async function refresh(){info=await api('list');const act=info.rows.filter(x=>x.enabled),work=act.filter(x=>x.group==='work').length;
- $('heading').textContent='正在使用 '+act.length+' 条记忆';
- $('subtitle').textContent='个人要求 '+(act.length-work)+'  ·  工作经验 '+work+'  ·  历史原话 '+info.excerpts+' 段';
+ const ref=info.cards.filter(r=>['confirmed','reference'].includes(r.state)).length;
+ const pending=info.cards.filter(r=>['tentative','conflict'].includes(r.state)).length;
+ tabs.cards='经历归纳 '+ref;tabs.pending='待核对 '+pending;
+ $('heading').textContent=info.cards.length?act.length+' 条要求与方法，'+ref+' 条经历可参考':'正在使用 '+act.length+' 条记忆';
+ $('subtitle').textContent='个人要求 '+(act.length-work)+'  ·  工作经验 '+work+'  ·  历史原话 '+info.excerpts+' 段'+(info.cards.length?'  ·  待核对 '+pending:'')+((info.queue.pending||info.queue.selected)?'  ·  队列 '+((info.queue.pending||0)+(info.queue.selected||0)):'');
  $('space').textContent='工作空间  /  '+info.space;
  await render()
 }
@@ -65,7 +68,10 @@ async function render(){
    total=data.total;if(!data.rows.length&&page){page--;return render()}
    items=data.rows.map(r=>({...r,title:{history:'旧对话',personal:'个人线索',practice:'工作线索'}[r.kind]||'历史片段',text:r.excerpt,since:r.occurred,archive:true}));
  }else{
-   items=info.rows.filter(r=>(current==='all'||r.group===current||(current==='paused'&&r.muted))&&
+   const cards=info.cards.map(r=>({...r,id:'R'+r.id,num:r.id,title:r.topic,display:r.status,text:r.summary,
+      facet:r.scope+' '+r.category,since:r.occurred,card:true,enabled:['confirmed','reference'].includes(r.state),
+      muted:r.state==='muted',group:r.state==='muted'?'paused':['tentative','conflict'].includes(r.state)?'pending':'cards'}));
+   items=info.rows.concat(cards).filter(r=>(current==='all'||r.group===current||(current==='paused'&&r.muted))&&
      (r.title+' '+r.text+' '+r.facet).toLowerCase().includes(q));total=items.length
  }
  $('count').textContent='共 '+total+(archive?' 段':' 条');
@@ -88,8 +94,35 @@ async function render(){
 }
 async function show(r){
  const seq=++focusSeq;selected=r.id;
- for(const n of $('list').children)n.classList.toggle('active',Number(n.dataset.id)===selected);
+ for(const n of $('list').children)n.classList.toggle('active',n.dataset.id===String(selected));
  const view=$('detail');view.replaceChildren();
+ if(r.card){
+   view.append(make('small',r.id+'  ·  '+r.category+'  /  '+nice(r.since)),make('h2',r.title),make('span',r.status,r.enabled?'tag':'tag off'),
+      make('p',r.summary,'summary'),make('h3','适用范围'),make('p',r.scope));
+   if(r.state!=='confirmed')view.append(make('p','由模型从原话归纳，可能有偏差。'+(r.enabled?'仅在话题相关时提示核对。':'不自动用于当前任务。'),'sub'));
+   const actions=make('div','','actions');
+   if(!r.muted) actions.append(button('核对与更正',()=>changeCard(r,'confirm'),'primary'));
+   actions.append(button(r.muted?'恢复使用':'暂时停用',()=>changeCard(r,r.muted?'restore':'mute')),
+                  button('移除归纳',()=>changeCard(r,'dismiss'),'danger'));
+   view.append(actions);
+   const frame=r.detail.frame;
+   if(frame){
+       view.append(make('h3','当时的取舍 · 检索线索','line'));
+       for(const [name,key] of [['做法','choice'],['顾虑','motive'],['目的','goal']])
+          view.append(make('p',name+'　'+frame[key]));
+   }
+   if(r.detail.rival) view.append(make('h3','另一种解释','line'),make('p',r.detail.rival),make('h3','在哪些情况下可能不成立'),make('p',r.detail.limit));
+   const proof=await api('card',{id:r.num});if(seq!==focusSeq)return;
+   if(proof.version!==r.version)throw Error('内容已变化，请刷新。');
+   view.append(make('h3','对应的原话','line'));
+   for(const s of proof.sources){
+      const el=make('div','','inset');
+      el.append(make('small','原话 #'+s.doc+'  ·  '+nice(s.occurred)),make('p',s.quote));
+      if(s.excerpt!==s.quote){const fold=make('details');fold.append(make('summary','查看完整发言'),make('div',s.excerpt,'inside'));el.append(fold)}
+      view.append(el)
+   }
+   return
+ }
  view.append(make('small',(r.archive?'原话':'记忆')+' #'+r.id+'    /    '+nice(r.since)),make('h2',r.title),
   make('p',r.text||'这条记录已失效。','summary'));
  if(r.archive){
@@ -122,6 +155,21 @@ function modal(title,help,label,initial,fn,danger=false){
  const submit=$('confirm');submit.textContent=label;submit.className=danger?'danger':'primary';
  submit.onclick=async()=>{submit.disabled=true;$('issue').textContent='';try{await fn($('field').value.trim())}catch(e){$('issue').textContent=e.message}finally{submit.disabled=false}};
  $('dialog').showModal();if(initial!==null)$('field').focus();else $('cancel').focus()
+}
+function changeCard(r,action){
+ const copy={
+   confirm:['核对与更正','仅在这段文字确实符合你的意思时确认。仍然只在相关话题提供参考。',r.summary,'保存并确认'],
+   mute:['暂时停用','不再主动提示这条归纳，相关的跨经历假说会被撤下。',null,'停用'],
+   restore:['恢复使用','恢复到停用前的状态。待核对的内容仍需确认。',null,'恢复'],
+   dismiss:['移除归纳','移除这条归纳和关联假说，原话仍在历史库。要彻底撤回，请在历史原话中忘掉对应来源。',null,'确认移除']
+ }[action];
+ modal(...copy.slice(0,2),copy[3],copy[2],async text=>{
+    if(action==='confirm' && (text.length<2 || text.length>120))throw Error('请填写 2 到 120 字。');
+    await api('change-card',{id:r.num,version:r.version,action,summary:action==='confirm'&&text!==r.summary?text:null,confirm:true});
+    $('dialog').close();selected=action==='dismiss'?null:r.id;
+    if(action==='confirm')current='cards';
+    await refresh();notify('已更新经历归纳。')
+ },action==='dismiss')
 }
 function change(r,op){
  const epoch=info.epoch;

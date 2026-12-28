@@ -9,6 +9,12 @@
 
 Experience Memory is a local-first Python and SQLite prototype. It stores explicit preferences, procedures supported by checks, and tentative hypotheses separately. A host can request a small amount of relevant context at the start of a task. Codex integration is optional.
 
+## v0.13 · Learning from experience
+
+The optional local language model reads individual user statements, selects evidence by fragment number and checks each summary in a separate pass. It compares similar situations and keeps tentative links apart from confirmed instructions. Generated text cannot issue commands or count as independent evidence. Open the local dashboard to see the sources, correct summaries and manage their use.
+
+See [runtime and privacy notes](design/15-reflection.md) before enabling this feature. On supported Windows systems with an NVIDIA GPU, **python em.py model setup** downloads and verifies roughly 2.6 GB of pinned assets and enables background processing of eligible new messages through the installed learning hooks. This expands local plaintext storage. Run **python em.py relearn** for a deliberate backfill of the already imported library. **python em.py model off** stops new inference. **python em.py cards** lists the summaries. The core workflow below remains model-free.
+
 ## Try it offline
 
 With Git and Python 3.11 or later installed, run the following commands. After cloning, the demo needs no network, third-party packages, model weights, or API keys.

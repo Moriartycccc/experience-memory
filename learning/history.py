@@ -57,14 +57,21 @@ def category(text):
     return "history"
 
 
-def store_excerpt(path,space,data,excerpt,now):
+def store_excerpt(path,space,data,excerpt,now,*,queue=False):
     from .automatic import open_store
     src=opaque("turn-source",data["session_id"],data["turn_id"],data["prompt"])
     db=open_store(path,space)
     try:
         db.db.executescript(SCHEMA)
+        if queue:
+            from .insights import SQL
+            db.db.executescript(SQL)
         db.run("BEGIN IMMEDIATE")
         save(db,src,now,excerpt)
+        if queue:
+            from .insights import VERSION
+            db.run("""INSERT OR IGNORE INTO reflection_job(doc,version,status)
+                      SELECT id,?,'pending' FROM recollection WHERE source=? AND erased=0""",(VERSION,src))
         db.run("COMMIT")
     finally:
         db.db.close()
@@ -102,7 +109,13 @@ def visible_history(db):
     mute=""
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='muted'").fetchone():
         mute=" OR EXISTS(SELECT 1 FROM muted WHERE slot=old.slot)"
-    return """ AND NOT EXISTS (SELECT 1 FROM event e JOIN evidence v ON v.event=e.id
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reflection'").fetchone():
+        guard=""" AND NOT EXISTS(SELECT 1 FROM reflection_job j WHERE j.doc=r.id AND j.status='restricted')
+                   AND NOT EXISTS(SELECT 1 FROM reflection_pin p JOIN reflection f ON f.id=p.card
+                    WHERE p.doc=r.id AND f.state IN ('muted','conflict','confirmed'))"""
+    else:
+        guard=""
+    return guard+""" AND NOT EXISTS (SELECT 1 FROM event e JOIN evidence v ON v.event=e.id
               JOIN revision old ON old.id=v.rev JOIN head current ON current.slot=old.slot
               WHERE e.root=r.source AND (old.id!=current.id OR current.state!='live'"""+mute+"))"
 
@@ -188,13 +201,14 @@ def semantic_find(path,space,query,limit=5,*,automatic=False):
         return result
 
 
-def recall_hint(path,space,prompt,root):
+def recall_hint(path,space,prompt,root,exclude=None):
     if sensitive(prompt) or EXCLUDE.search(prompt) or re.search(r"别用|不用|不要|别再|忽略|不再|不想|这一次|这次|仅限|暂时|临时|这回|假设|转述|举例|上次说错",prompt):
         return ""
     historical=bool(RECALL.search(prompt))
     if not terms(prompt):
         return ""
     hits=find(path,space,prompt,limit=2,hints=not historical,automatic=True)
+    hits=[x for x in hits if x["excerpt"]!=exclude]
     selected=[]
     if hits and hits[0]["hits"]>=(min(2,len(terms(prompt))) if historical else 3):
         selected=[x["id"] for x in hits if x["hits"]==hits[0]["hits"]]
@@ -204,6 +218,8 @@ def recall_hint(path,space,prompt,root):
         except (ImportError,ValueError,OSError,RuntimeError):
             choices=[]
         for item in choices:
+            if item["excerpt"]==exclude:
+                continue
             overlap=set(terms(prompt)) & set(terms(item["excerpt"]))
             if (item["similarity"]>=.70 or (item["similarity"]>=.63 and overlap)) and item["id"] not in selected:
                 selected.append(item["id"])

@@ -55,7 +55,9 @@ def record(row,disabled,now):
 
 def overview(path,space,now=None):
     now=int(time.time()) if now is None else now
-    result=dict(space=space,epoch=0,rows=[],excerpts=0,leads=0)
+    from .insights import view, report
+    result=dict(space=space,epoch=0,rows=[],excerpts=0,leads=0,
+                cards=view(path,space),queue=report(path,space)["jobs"])
     if not path.exists():
         return result
     with snapshot(path,space) as db:
@@ -155,10 +157,17 @@ def history_page(path,space,query,page):
 def summary_text(info):
     active=[r for r in info["rows"] if r["enabled"]]
     n=sum(r["group"]=="personal" for r in active)
-    lines=[f"正在使用 {len(active)} 条 · 个人要求 {n} · 工作经验 {len(active)-n}",
+    lines=[f"明确要求与工作方法 {len(active)} 条 · 个人要求 {n} · 工作经验 {len(active)-n}",
            f"历史原话 {info['excerpts']} 段，其中 {info['leads']} 段是线索，不自动当作结论。"]
+    cards=info.get("cards",[])
+    refs=sum(c["state"] in ("confirmed","reference") for c in cards)
+    waiting=sum(c["state"] in ("tentative","conflict") for c in cards)
+    if cards:
+        lines.append(f"模型归纳 {len(cards)} 条 · 可按话题查阅 {refs} · 待核对 {waiting} · 停用 {len(cards)-refs-waiting}")
     for r in info["rows"]:
         grade="已停用" if r["muted"] else r["display"]
         lines.append(f"#{r['id']}  {r['title']}  {grade}  {r['text'] or '不再采用'}")
+    if cards:
+        lines.append("运行 python em.py cards 分项查看模型归纳。")
     lines.append("运行 python em.py open 查看依据、修改和停用。")
     return "\n".join(lines)

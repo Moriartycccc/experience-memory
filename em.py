@@ -22,7 +22,7 @@ def canonical(task):
 
 
 def status(db,space):
-    emit("经验记忆  ·  Experience Memory  0.12")
+    emit("经验记忆  ·  Experience Memory  0.13")
     emit("空间  "+space)
     if db.exists():
         with snapshot(db,space) as conn:
@@ -49,6 +49,11 @@ def main(argv=None):
     sub.choices["install"].add_argument("--read-only",action="store_true",help="仅提示，不自动学习")
     sub.add_parser("daily",help="安装用户级日常学习入口，需在 Codex 审核").add_argument(
         "--read-only",action="store_true",help="仅提示，不自动学习")
+    sub.add_parser("model",help="本地模型状态与后台学习").add_argument("state",choices=("on","off","status","setup"),nargs="?",default="status")
+    r=sub.add_parser("relearn",help="用本地模型分析本库已导入且尚未处理的原话")
+    r.add_argument("--limit",type=int,default=0,help="限制处理批次数，零为全部")
+    sub.add_parser("cards",help="按可信程度列出模型归纳")
+    sub.add_parser("card",help="核对一到两条归纳与引文").add_argument("ids",type=int,nargs="+")
     sub.add_parser("open",help="在本机浏览器中查看、纠正和停用经验")
     sub.add_parser("memories",help="查看有效的自动记忆及候选")
     sub.add_parser("recall",help="只读取指定的有效自动记忆").add_argument("ids",type=int,nargs="+")
@@ -147,6 +152,41 @@ def main(argv=None):
         from learning.automatic import forget
         forget(path,args.workspace,args.revision,now)
         emit("已撤回该自动记忆及旧版本。")
+    elif cmd in ("model","relearn","card","cards"):
+        from learning.insights import report,view
+        from learning.worker import run,verify,setup
+        flag=path.parent/"model.enabled"
+        if cmd=="model":
+            if args.state!="status" and (args.db or args.workspace!=WORKSPACE):
+                p.error("模型开关仅用于默认空间")
+            if args.state in ("on","setup"):
+                if args.state=="setup":
+                    setup()
+                else:
+                    verify()
+                flag.parent.mkdir(exist_ok=True,parents=True)
+                flag.touch()
+            elif args.state=="off":
+                flag.unlink(missing_ok=True)
+            emit("后台模型配置  "+("开启" if flag.is_file() else "关闭"))
+            emit(json.dumps(report(path,args.workspace),ensure_ascii=False))
+            latest=path.parent/"last-worker.json"
+            if latest.is_file() and not args.db and args.workspace==WORKSPACE:
+                emit("最近一次后台状态  "+latest.read_text(encoding="utf8")[:600])
+        elif cmd=="relearn":
+            if args.limit<0:
+                p.error("limit must not be negative")
+            emit(json.dumps(run(path,args.workspace,all_history=True,limit=args.limit),ensure_ascii=False))
+        elif cmd=="cards":
+            for row in view(path,args.workspace):
+                emit(f'R{row["id"]} · {row["status"]} · {row["category"]} · {row["topic"]}  {row["summary"]}')
+        else:
+            if len(args.ids)>2 or min(args.ids)<=0:
+                p.error("每次仅查一到两条")
+            for cid in args.ids:
+                for row in view(path,args.workspace,cid,proof=True):
+                    if row["state"]!="muted":
+                        emit(json.dumps(row,ensure_ascii=False))
     elif cmd=="open":
         from learning.desk import open_desk
         open_desk(path,args.workspace)
@@ -169,7 +209,8 @@ def main(argv=None):
         result=hint(args.prompt,path,args.workspace,now)
         if not (path.parent/"learning.paused").exists():
             result=result or advice(path,args.workspace,args.prompt,Path.cwd(),ROOT,now)
-            result=result or recall_hint(path,args.workspace,args.prompt,ROOT)
+            from learning.insights import cue_hint
+            result=result or cue_hint(path,args.workspace,args.prompt,ROOT) or recall_hint(path,args.workspace,args.prompt,ROOT)
         emit(result or "没有适用提示。")
     elif cmd=="forget":
         reply=call("forget",episode=args.episode)
