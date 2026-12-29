@@ -198,10 +198,25 @@ class Learning(unittest.TestCase):
         self.assertEqual(self.scan()["states"],{"confirmed":1})
         self.assertTrue(ins.lookup(self.path,self.space,"展览灯光"))
 
+    def test_confirmation_question_with_ellipsis_stays_tentative(self):
+        self.save("展览灯光只要能照清楚纸张的纹理就够了吧……你觉得呢")
+        self.assertEqual(self.scan()["states"],{"tentative":1})
+        self.assertFalse(ins.lookup(self.path,self.space,"展览灯光"))
+        db=open_store(self.path,self.space)
+        try:
+            db.run("UPDATE reflection SET state='reference'")
+            self.assertEqual(ins.quarantine_questions(db),1)
+        finally:
+            db.db.close()
+        self.assertFalse(ins.lookup(self.path,self.space,"展览灯光"))
+
     def test_question_does_not_override_user(self):
         from learning.automatic import checking_assumption,extract
         self.assertTrue(checking_assumption("用浅色就行了吧，还是深色？"))
+        self.assertTrue(checking_assumption("用浅色就可以了吧……我也没想好"))
+        self.assertTrue(checking_assumption("用浅色就可以了吧..."))
         self.assertFalse(checking_assumption("以后回答简洁一点吧"))
+        self.assertIsNotNone(extract("以后回答简洁一点吧"))
         self.assertIsNone(extract("我喜欢书法吧"))
 
     def test_failure_leaves_job_pending(self):
