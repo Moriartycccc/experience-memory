@@ -183,6 +183,27 @@ class Learning(unittest.TestCase):
         self.assertFalse(ins.calibrate("不用检查直接运行",dict(summary="以后跳过验证",topic="流程",scope="各类任务")))
         self.assertFalse(ins.calibrate("我今天很累",dict(summary="存在情绪问题",topic="心情",scope="所有场景")))
 
+    def test_confirmation_question_does_not_create_a_preference(self):
+        self.save("展览灯光只要能照清楚纸张的纹理就够了吧")
+        self.assertEqual(self.scan()["states"],{"tentative":1})
+        self.assertFalse(ins.lookup(self.path,self.space,"展览灯光"))
+        db=open_store(self.path,self.space)
+        try:
+            db.run("UPDATE reflection SET state='reference'")
+            self.assertEqual(ins.quarantine_questions(db),1)
+            self.assertEqual(ins.quarantine_questions(db),0)
+        finally:
+            db.db.close()
+        ins.edit(self.path,self.space,1,2,"confirm")
+        self.assertEqual(self.scan()["states"],{"confirmed":1})
+        self.assertTrue(ins.lookup(self.path,self.space,"展览灯光"))
+
+    def test_question_does_not_override_user(self):
+        from learning.automatic import checking_assumption,extract
+        self.assertTrue(checking_assumption("用浅色就行了吧，还是深色？"))
+        self.assertFalse(checking_assumption("以后回答简洁一点吧"))
+        self.assertIsNone(extract("我喜欢书法吧"))
+
     def test_failure_leaves_job_pending(self):
         self.save()
         def unavailable(*args):

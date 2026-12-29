@@ -22,7 +22,7 @@ def canonical(task):
 
 
 def status(db,space):
-    emit("经验记忆  ·  Experience Memory  0.13")
+    emit("经验记忆  ·  Experience Memory  0.13.1")
     emit("空间  "+space)
     if db.exists():
         with snapshot(db,space) as conn:

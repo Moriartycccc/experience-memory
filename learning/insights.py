@@ -6,7 +6,7 @@ import re
 import time
 
 from spec.reference import encode, require
-from .automatic import open_store, sensitive
+from .automatic import open_store, sensitive, checking_assumption
 from .context import snapshot
 from .decisions import fragments, extract as decision, common_problem
 from .engine import opaque
@@ -96,6 +96,8 @@ def safe(value,n):
 
 def schedule(db,doc=None):
     db.db.executescript(SQL)
+    if doc is None:
+        quarantine_questions(db)
     db.run("""INSERT OR IGNORE INTO reflection_job(doc,version,status)
            SELECT id,?, 'pending' FROM recollection WHERE erased=0 AND (? IS NULL OR id=?)""",
            (VERSION,doc,doc))
@@ -297,6 +299,20 @@ def usable(db,doc):
                      AND NOT EXISTS(SELECT 1 FROM event e WHERE e.root=r.source)""",(doc,)).fetchone()
 
 
+def quarantine_questions(db):
+    """Apply the same evidence rule on upgrades. Do not touch user confirmations."""
+    with writing(db):
+        rows=db.run("""SELECT f.id,f.state,p.quote FROM reflection f
+                         JOIN reflection_pin p ON p.card=f.id JOIN recollection r ON r.id=p.doc
+                         WHERE f.state='reference' OR (f.state='muted' AND f.previous='reference')""")
+        ids={row["id"] for row in rows if checking_assumption(row["quote"])}
+        for cid in ids:
+            db.run("""UPDATE reflection SET state=CASE WHEN state='muted' THEN state ELSE 'tentative' END,
+                      previous=CASE WHEN state='muted' THEN 'tentative' ELSE NULL END,
+                      version=version+1,linked=1 WHERE id=?""",(cid,))
+    return len(ids)
+
+
 def put(db,card,at,pins,vector=None):
     cid=db.run("""INSERT INTO reflection(kind,topic,summary,scope,state,occurred,detail,vector)
                   VALUES(?,?,?,?,?,?,?,?)""",(card["kind"],card["topic"],card["summary"],card["scope"],
@@ -313,6 +329,8 @@ def write_cards(db,row,cards):
             return
         inserted=0
         for card in cards:
+            if checking_assumption(card["quote"]):
+                card["state"]="tentative"
             if db.run("SELECT 1 FROM reflection WHERE summary=?",(card["summary"],)).fetchone():
                 continue
             put(db,card,row["occurred"],[(row["id"],card["quote"])])

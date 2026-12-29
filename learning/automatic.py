@@ -61,9 +61,18 @@ def fact(kind,value,topic=None):
     return key("B","self","auto."+kind,goal=topic or "reply"),value
 
 
+def checking_assumption(text):
+    """A conversational request for confirmation is not a durable instruction."""
+    t=normalize(text)
+    return bool(re.search(r"(?:对不对|是吗|对吧|是吧|没错吧|是不是|行不行|可以吗|需不需要|用不用|有没有必要)",t)
+                or re.search(r"(?:就行|就够|就好|可以|没说|没要求|没必要|不用|不必|应该|不需要|只要|难道|估计|好像|也许|大概|可能|我喜欢).{0,48}吧(?:$|[!,。? ])",t))
+
+
 def extract(text):
     """Only a standalone, first-person statement or an unambiguous durable direction."""
     text=normalize(text)
+    if checking_assumption(text):
+        return None
     if not (sensitive(text) or PROXY.search(text) or LOCAL.search(text) or DISCARD.search(text) or UNCERTAIN.search(text)) and len(text)<=150:
         if (re.search(r"(?:以后|今后).{0,10}(?:图|图表|绘图)",text)
                 and re.search(r"(?:不要|避免|别).{0,16}(?:重合|重叠)",text)
